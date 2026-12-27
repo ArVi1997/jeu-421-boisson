@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#150f0b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="421 Bar" />
+  <title>421 — Édition Bar (Mac & Zanzi)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barre supérieure -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">421</div>
+        <div>
+          <h1 class="brand-title">421 — Au Comptoir</h1>
+          <div class="brand-sub">Mac • Zanzi • Nénette • Cul sec</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-rules" class="btn btn-icon" type="button" title="Barème, règles et historique">
+          📖 Barème
+        </button>
+        <button id="btn-sound" class="btn btn-icon" type="button" title="Activer ou couper les sons">
+          🔊 Son
+        </button>
+        <button id="btn-setup" class="btn btn-icon hidden" type="button" title="Changer les joueurs">
+          ⚙️ Joueurs
+        </button>
+      </div>
+    </header>
+
+    <!-- Écran 1 : Configuration de la table -->
+    <main id="setup-screen" class="setup-screen">
+      <section class="setup-card">
+        <div class="setup-hero">
+          <h2>Installez-vous à table</h2>
+          <p>Choisissez vos joueurs (humains, bots ou un mix) et lancez la première manche.</p>
+        </div>
+
+        <div class="preset-row">
+          <button type="button" class="preset-btn" data-preset="solo">
+            <strong>🎲 Solo vs Bots</strong>
+            <span>Toi + 3 bots au bar</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="friends">
+            <strong>🍻 Entre potes</strong>
+            <span>3 joueurs sur ce Mac</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="mix">
+            <strong>🔥 Mixte</strong>
+            <span>2 humains + 2 bots</span>
+          </button>
+        </div>
+
+        <div id="players-setup-list" class="players-setup-list"></div>
+
+        <div class="setup-footer">
+          <button id="btn-add-player" class="btn" type="button">➕ Ajouter un joueur</button>
+          <button id="btn-start-game" class="btn btn-primary btn-lg" type="button">
+            🎲 Lancer la partie
+          </button>
+        </div>
+
+        <div class="rules-teaser">
+          <span><strong>421</strong> : Cul sec !</span>
+          <span><strong>Mac 7 → 2</strong> &gt; <strong>Zanzi 6 → 2</strong></span>
+          <span><strong>Nénette (2-2-1)</strong> : +2 gorgées direct</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Écran 2 : Table de jeu -->
+    <main id="game-screen" class="game-screen hidden">
+      <section id="players-strip" class="players-strip" aria-label="Joueurs et scores"></section>
+
+      <section class="bar-table-frame">
+        <div class="bar-table-felt">
+          <!-- En-tête de manche -->
+          <div class="table-header">
+            <span id="round-pill" class="round-pill">Manche 1</span>
+            <span id="cap-pill" class="cap-pill">1er joueur · jusqu'à 3 coups</span>
+          </div>
+
+          <!-- Bannière du joueur actif -->
+          <div class="turn-banner">
+            <h2 id="turn-player-title" class="turn-player-title">Tour de …</h2>
+            <p id="turn-subtitle" class="turn-subtitle">Lance les 3 dés pour ouvrir la manche !</p>
+            <div id="roll-dots" class="roll-dots" aria-label="Lancers utilisés"></div>
+          </div>
+
+          <!-- Les 3 dés -->
+          <div class="dice-stage">
+            <div class="dice-row" id="dice-row">
+              <!-- Généré dynamiquement par app.js -->
+            </div>
+
+            <div class="eval-readout" id="eval-readout">
+              <div class="eval-hint">Clique sur « Lancer les dés » pour démarrer ton tour</div>
+            </div>
+          </div>
+
+          <!-- Boutons d'action -->
+          <div class="table-controls">
+            <div class="controls-row">
+              <button id="btn-roll" class="btn btn-primary btn-lg" type="button">
+                🎲 Lancer les dés
+              </button>
+              <button id="btn-validate" class="btn btn-validate btn-lg hidden" type="button">
+                ✅ Valider
+              </button>
+            </div>
+            <div class="kbd-hints">
+              <span><kbd>Espace</kbd> Lancer</span>
+              <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Garder un dé</span>
+              <span><kbd>Entrée</kbd> Valider</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Notification flottante (Nénette / 421 / Départage) -->
+  <div id="event-toast" class="event-toast" role="status" aria-live="polite"></div>
+
+  <!-- Modale Fin de manche -->
+  <div id="summary-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="summary-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="summary-title">Fin de manche</h3>
+      </div>
+
+      <div id="verdict-box" class="verdict-box">
+        <div id="verdict-avatar" class="verdict-avatar">🍺</div>
+        <h4 id="verdict-player" class="verdict-title">Joueur boit !</h4>
+        <div id="verdict-penalty" class="verdict-penalty">5 gorgées</div>
+        <p id="verdict-reason" class="verdict-reason"></p>
+      </div>
+
+      <div id="summary-entries" class="summary-list"></div>
+
+      <div class="controls-row">
+        <button id="btn-next-round" class="btn btn-primary btn-lg" type="button" style="width: 100%;">
+          🎲 Manche suivante
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Barème, Règles & Historique -->
+  <div id="rules-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="rules-modal-title">Barème &amp; Soirée</h3>
+        <button id="btn-close-rules" class="btn btn-icon" type="button" aria-label="Fermer">✕</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button id="tab-rules" class="tab-btn active" type="button">📜 Barème</button>
+        <button id="tab-history" class="tab-btn" type="button">🍻 Historique</button>
+      </div>
+
+      <div id="panel-rules">
+        <table class="hierarchy-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Figure</th>
+              <th>Dés</th>
+              <th>Pénalité</th>
+            </tr>
+          </thead>
+          <tbody id="hierarchy-tbody"></tbody>
+        </table>
+
+        <div class="rules-notes">
+          <strong>Règles de la maison :</strong>
+          <ul>
+            <li>Le <strong>1er joueur</strong> a jusqu'à <strong>3 lancers</strong> et peut s'arrêter plus tôt (ex. <em>« Mac 5 en 1 coup »</em>). Les suivants ont le même nombre de lancers max.</li>
+            <li>Les <strong>Macs</strong> (<code>1-1-1</code> et <code>X-1-1</code>) battent toujours les <strong>Zanzis</strong> (brelans).</li>
+            <li><strong>Nénette (<code>2-2-1</code>)</strong> : le joueur boit immédiatement <strong>2 gorgées</strong> dès qu'elle sort, puis continue son tour s'il lui reste des lancers.</li>
+            <li><strong>421</strong> : le perdant de la manche boit son verre <strong>d'une traite (cul sec)</strong> !</li>
+            <li><strong>Égalité</strong> sur la plus faible main : les ex-æquo se départagent en <strong>1 lancer sec</strong>. Le perdant ouvre la manche suivante.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div id="panel-history" class="hidden">
+        <div id="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

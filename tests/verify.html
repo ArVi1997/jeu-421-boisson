@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tests automatisés — Moteur 421</title>
+  <style>
+    body { font-family: ui-monospace, Menlo, monospace; background: #121212; color: #eee; padding: 24px; }
+    .pass { color: #5ce69a; }
+    .fail { color: #ff6b6b; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Tests du moteur 421</h1>
+  <pre id="out">Exécution en cours…</pre>
+  <script type="module">
+    import { evaluateRoll, compareEvaluations, Game421, decideBotTurn } from '../src/engine.js';
+
+    const logs = [];
+    let passed = 0;
+    let failed = 0;
+
+    function assert(cond, msg) {
+      if (cond) {
+        passed++;
+        logs.push(`✅ PASS: ${msg}`);
+      } else {
+        failed++;
+        logs.push(`❌ FAIL: ${msg}`);
+      }
+    }
+
+    // 1. Hiérarchie exacte : 421 > Mac 7..2 > Zanzi 6..2 > Suites > Nombres > Nénette
+    const orderedHands = [
+      [4, 2, 1], // 421
+      [1, 1, 1], // Mac 7
+      [6, 1, 1], // Mac 6
+      [5, 1, 1], // Mac 5
+      [4, 1, 1], // Mac 4
+      [3, 1, 1], // Mac 3
+      [2, 1, 1], // Mac 2
+      [6, 6, 6], // Zanzi de 6
+      [5, 5, 5], // Zanzi de 5
+      [4, 4, 4], // Zanzi de 4
+      [3, 3, 3], // Zanzi de 3
+      [2, 2, 2], // Zanzi de 2
+      [6, 5, 4], // Suite au 6
+      [5, 4, 3], // Suite au 5
+      [4, 3, 2], // Suite au 4
+      [3, 2, 1], // Suite au 3
+      [6, 6, 5], // Nombre 665
+      [6, 5, 3], // Nombre 653
+      [3, 2, 2], // Nombre 322
+      [2, 2, 1], // Nénette
+    ];
+
+    for (let i = 0; i < orderedHands.length - 1; i++) {
+      const a = evaluateRoll(orderedHands[i]);
+      const b = evaluateRoll(orderedHands[i + 1]);
+      assert(
+        compareEvaluations(a, b) > 0,
+        `${a.name} (${orderedHands[i].join('-')}) > ${b.name} (${orderedHands[i + 1].join('-')})`
+      );
+    }
+
+    // 2. Vérification explicite : Mac 2 bat Zanzi de 6 !
+    const mac2 = evaluateRoll([1, 2, 1]);
+    const zanzi6 = evaluateRoll([6, 6, 6]);
+    assert(mac2.name === 'Mac 2' && mac2.sips === 2, '1-2-1 évalué comme Mac 2 (2 gorgées)');
+    assert(zanzi6.name === 'Zanzi de 6' && zanzi6.sips === 6, '6-6-6 évalué comme Zanzi de 6 (6 gorgées)');
+    assert(compareEvaluations(mac2, zanzi6) > 0, 'Mac 2 est bien plus fort que Zanzi de 6');
+
+    // 3. 421 = Cul sec
+    const e421 = evaluateRoll([2, 1, 4]);
+    assert(e421.isCulSec === true && e421.name === '421', '2-1-4 évalué comme 421 (Cul sec)');
+
+    // 4. Scénario complet : 1er joueur fait Mac 5 en 1 coup -> limite à 1 coup pour tous
+    const g1 = new Game421([
+      { name: 'Alice', isBot: false },
+      { name: 'Bob', isBot: false },
+      { name: 'Charlie', isBot: false },
+    ]);
+    g1.startNewRound();
+    g1.roll([5, 1, 1]); // Mac 5 en 1 coup
+    g1.validateTurn();
+    assert(g1.maxRollsThisRound === 1, '1er joueur valide en 1 coup -> maxRollsThisRound = 1');
+    assert(g1.getAllowedRollsForCurrentPlayer() === 1, 'Joueur 2 limité à 1 lancer');
+    g1.roll([6, 5, 4]); // Suite au 6
+    assert(g1.canRoll() === false, 'Joueur 2 ne peut pas relancer après 1 coup');
+    g1.validateTurn();
+    g1.roll([6, 6, 5]); // Nombre 665 (perdant)
+    const out1 = g1.validateTurn();
+    assert(out1.status === 'round_complete', 'Manche terminée sans égalité');
+    assert(out1.summary.loserName === 'Charlie', 'Charlie perd la manche avec 6-6-5');
+    assert(out1.summary.penalty.sips === 5, 'Charlie boit 5 gorgées (Mac 5)');
+    assert(g1.getPlayer(out1.summary.loserId).sips === 5, 'Compteur de Charlie = 5 gorgées');
+
+    // 5. Nénette en cours de tour : +2 gorgées direct et possibilité de relancer !
+    const g2 = new Game421([
+      { name: 'Alice', isBot: false },
+      { name: 'Bob', isBot: false },
+    ]);
+    g2.startNewRound();
+    const nenetteRoll = g2.roll([2, 1, 2]);
+    assert(nenetteRoll.specialEvent?.type === 'nenette', 'Nénette détectée immédiatement');
+    assert(g2.getPlayer('p-1').sips === 2, 'Alice prend +2 gorgées immédiatement sur Nénette');
+    assert(g2.canRoll() === true, 'Alice peut encore relancer après sa Nénette');
+    g2.roll([1, 1, 1]); // Mac 7 au 2e coup !
+    g2.validateTurn();
+    assert(g2.maxRollsThisRound === 2, 'Alice valide en 2 coups -> Bob a 2 lancers max');
+    g2.roll([4, 2, 1]); // Bob fait 421 en 1 coup !
+    const out2 = g2.validateTurn();
+    assert(out2.status === 'round_complete', 'Manche 2 terminée');
+    assert(out2.summary.loserName === 'Alice', 'Alice perd face au 421 de Bob');
+    assert(out2.summary.penalty.isCulSec === true, 'Alice doit faire un cul sec !');
+    assert(g2.getPlayer('p-1').culsSecs === 1 && g2.getPlayer('p-1').sips === 2, 'Alice a 1 cul sec + ses 2 gorgées de Nénette');
+
+    // 6. Égalité sur le plus bas score -> Départage en 1 lancer sec, conserve la pénalité initiale !
+    const g3 = new Game421([
+      { name: 'Alice', isBot: false },
+      { name: 'Bob', isBot: false },
+      { name: 'Charlie', isBot: false },
+    ]);
+    g3.startNewRound();
+    g3.roll([1, 1, 1]); // Alice : Mac 7 (7 gorgées) en 1 coup
+    g3.validateTurn();
+    g3.roll([5, 4, 3]); // Bob : Suite au 5
+    g3.validateTurn();
+    g3.roll([5, 4, 3]); // Charlie : Suite au 5 (égalité pour le pire score !)
+    const out3 = g3.validateTurn();
+    assert(out3.status === 'tiebreaker_started', 'Départage déclenché entre Bob et Charlie');
+    assert(out3.tiedPlayerIds.length === 2, '2 joueurs au départage');
+    assert(g3.getAllowedRollsForCurrentPlayer() === 1, 'Départage en 1 lancer sec');
+    g3.roll([6, 6, 4]); // Bob
+    g3.validateTurn();
+    g3.roll([4, 3, 1]); // Charlie perd le départage
+    const out3End = g3.validateTurn();
+    assert(out3End.status === 'round_complete', 'Départage résolu');
+    assert(out3End.summary.loserName === 'Charlie', 'Charlie perd au départage');
+    assert(out3End.summary.penalty.sips === 7, 'Charlie boit bien les 7 gorgées du Mac 7 initial !');
+    assert(g3.starterIndex === 2, 'Charlie (perdant) commence la manche suivante');
+
+    // 7. Décision IA Bot cohérente
+    const bot1 = decideBotTurn({
+      dice: [4, 2, 1],
+      rollsUsed: 1,
+      maxRolls: 3,
+      isFirstPlayer: true,
+      currentWorstRank: null,
+      playersRemainingAfter: 2,
+    });
+    assert(bot1.action === 'validate', 'Bot valide immédiatement sur 421');
+
+    const bot2 = decideBotTurn({
+      dice: [1, 1, 3],
+      rollsUsed: 1,
+      maxRolls: 3,
+      isFirstPlayer: true,
+      currentWorstRank: null,
+      playersRemainingAfter: 2,
+    });
+    assert(bot2.action === 'validate', 'Bot 1er joueur valide un Mac 3 en 1 coup pour mettre la pression');
+
+    const bot3 = decideBotTurn({
+      dice: [6, 3, 1],
+      rollsUsed: 1,
+      maxRolls: 3,
+      isFirstPlayer: true,
+      currentWorstRank: null,
+      playersRemainingAfter: 2,
+    });
+    assert(bot3.action === 'reroll' && bot3.keeps[2] === true && !bot3.keeps[0], 'Bot garde le 1 sur 6-3-1');
+
+    const summaryLine = `\nRésultat : ${passed} PASS / ${failed} FAIL`;
+    logs.push(summaryLine);
+    const outEl = document.getElementById('out');
+    outEl.textContent = logs.join('\n');
+    outEl.className = failed === 0 ? 'pass' : 'fail';
+    document.title = failed === 0 ? `PASS (${passed})` : `FAIL (${failed})`;
+  </script>
+</body>
+</html>
